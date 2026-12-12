@@ -118,8 +118,16 @@ class Bridge:
         return good[0] if good else None
 
     def tunnel_up(self, udid):
+        # go-ios печатает предупреждения с udid, поэтому смотрим только JSON-список туннелей
         _, out = self.run("tunnel", "ls", timeout=10)
-        return udid in out
+        for line in out.splitlines():
+            line = line.strip()
+            if line.startswith("["):
+                try:
+                    return any(t.get("udid") == udid for t in json.loads(line))
+                except ValueError:
+                    pass
+        return False
 
 
 # --------------------------------------------------------------------------- WebDriverAgent
@@ -427,9 +435,17 @@ class App:
                 self.log("Туннель не поднялся за 40 с, пробую дальше.")
         self.set_status("Образ разработчика…")
         rc, out = b.run("image", "auto", timeout=600)
-        self.log(f"[image] {out.strip()[-400:]}")
-        if "developer mode" in out.lower() or "devmode" in out.lower():
-            raise RuntimeError("Включите «Режим разработчика»: Настройки → Конфиденциальность и безопасность.")
+        low = out.lower()
+        if "error mounting image" in low or "failed to mount" in low:
+            self.log(f"[image] {out.strip()[-500:]}")
+            if "certificate" in low or "x509" in low:
+                raise RuntimeError("Windows не доверяет сертификату Apple (gs.apple.com). "
+                                   "Запустите setup.ps1 ещё раз — он добавит Apple Root CA.")
+            if "developer mode" in low or "devmode" in low:
+                raise RuntimeError("Включите «Режим разработчика»: Настройки → Конфиденциальность и безопасность.")
+            raise RuntimeError("Не удалось смонтировать образ разработчика (см. лог). "
+                               "Айфон должен быть разблокирован, нужен интернет.")
+        self.log("Образ разработчика смонтирован.")
         bundle = self.cfg.get("bundle_id") or b.find_wda_bundle()
         if not bundle:
             raise RuntimeError("WebDriverAgent не установлен на айфоне. Подпишите и установите WebDriverAgent.ipa.")

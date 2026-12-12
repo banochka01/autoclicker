@@ -20,4 +20,18 @@ $amds = Get-Service -Name "Apple Mobile Device Service" -ErrorAction SilentlyCon
 if (-not $amds) {
   Write-Warning "Не найден драйвер Apple. Установите 'Apple Devices' из Microsoft Store (или iTunes), иначе айфон не будет виден."
 }
+# go-ios подписывает образ разработчика через gs.apple.com, а его цепочка заканчивается
+# на Apple Root CA, которого нет в хранилище Windows. Добавляем его для текущего пользователя.
+$appleRootThumb = "611E5B662C593A08FF58D14AE22452D198DF6C60"
+$have = Get-ChildItem Cert:\CurrentUser\Root, Cert:\LocalMachine\Root | Where-Object Thumbprint -eq $appleRootThumb
+if (-not $have) {
+  Write-Host "Добавляю Apple Root CA в доверенные (Windows спросит подтверждение)..."
+  $cer = Join-Path $env:TEMP "AppleRootCA.cer"
+  Invoke-WebRequest "https://www.apple.com/appleca/AppleIncRootCertificate.cer" -OutFile $cer
+  $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2 $cer
+  if ($cert.Thumbprint -ne $appleRootThumb) { throw "Неверный отпечаток сертификата Apple: $($cert.Thumbprint)" }
+  Import-Certificate -FilePath $cer -CertStoreLocation Cert:\CurrentUser\Root | Out-Null
+  Remove-Item $cer
+}
+
 Write-Host "Готово. Запуск: start.bat"
