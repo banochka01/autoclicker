@@ -88,7 +88,11 @@ struct ContentView: View {
                 .submitLabel(.go)
                 .onSubmit { web.load(urlText) }
             Button {
-                web.isLoading ? web.webView.stopLoading() : web.webView.reload()
+                if web.isLoading {
+                    web.webView.stopLoading()
+                } else {
+                    web.webView.reload()
+                }
             } label: {
                 Image(systemName: web.isLoading ? "xmark" : "arrow.clockwise")
             }
@@ -126,7 +130,7 @@ struct ContentView: View {
                     .monospacedDigit()
 
                 Button(running ? "Стоп" : "Старт") {
-                    running ? stop() : start()
+                    if running { stop() } else { start() }
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(running ? .red : .green)
