@@ -1,0 +1,33 @@
+name: WebDriverAgent IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/wda.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download prebuilt WDA (Appium, real device, unsigned)
+        run: |
+          curl -sSL -o wda.zip https://github.com/appium/WebDriverAgent/releases/latest/download/WebDriverAgentRunner-Runner.zip
+          mkdir Payload && unzip -q wda.zip -d Payload
+          rm -rf Payload/*.app/PlugIns/*.dSYM
+          zip -qry WebDriverAgent.ipa Payload
+          ls -la WebDriverAgent.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WebDriverAgent-ipa
+          path: WebDriverAgent.ipa
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: wda-${{ github.run_number }}
+          name: WebDriverAgent ${{ github.run_number }}
+          files: WebDriverAgent.ipa
